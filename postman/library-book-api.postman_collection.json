@@ -1,0 +1,70 @@
+{
+  "info": {
+    "name": "Library Book Management API",
+    "description": "CRUD lifecycle and request validation examples for the Library Book API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "bookId", "value": "" },
+    { "key": "missingBookId", "value": "00000000-0000-4000-8000-000000000000" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Create book (201)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('created', function () { pm.response.to.have.status(201); });", "const book = pm.response.json();", "pm.collectionVariables.set('bookId', book.id);"] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Dune\",\n  \"author\": \"Frank Herbert\",\n  \"genre\": \"Science Fiction\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/books"
+      }
+    },
+    { "name": "List books (200)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books" } },
+    { "name": "Get book by ID (200)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
+    {
+      "name": "Update book (200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"available\": false\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/books/{{bookId}}"
+      }
+    },
+    { "name": "Delete book (204)", "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
+    { "name": "Get deleted book (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
+    {
+      "name": "Invalid POST: empty title and unsupported field (400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"\",\n  \"author\": \"Frank Herbert\",\n  \"genre\": \"Science Fiction\",\n  \"extra\": true\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/books"
+      }
+    },
+    {
+      "name": "Invalid PATCH: empty body (400)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/books/{{bookId}}"
+      }
+    },
+    {
+      "name": "Invalid PATCH: wrong boolean type (400)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"available\": \"false\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/books/{{bookId}}"
+      }
+    },
+    { "name": "Missing book ID (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{missingBookId}}" } },
+    { "name": "Unknown endpoint (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/unknown" } }
+  ]
+}

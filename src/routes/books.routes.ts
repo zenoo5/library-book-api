@@ -1,7 +1,18 @@
 import { Router } from "express";
+import {
+  createBook,
+  deleteBook,
+  getBookById,
+  listBooks,
+  updateBook,
+} from "../controllers/books.controller.js";
 
 const booksRouter = Router();
 
-// Book endpoints will be added in a later stage.
+booksRouter.get("/", listBooks);
+booksRouter.get("/:id", getBookById);
+booksRouter.post("/", createBook);
+booksRouter.patch("/:id", updateBook);
+booksRouter.delete("/:id", deleteBook);
 
 export default booksRouter;
