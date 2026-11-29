@@ -12,10 +12,54 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  USER
+  ADMIN
+
+  @@map("LibraryRole")
+}
+
 model Book {
   id        String  @id @default(uuid())
   title     String
   author    String
   genre     String
   available Boolean @default(true)
+}
+
+model User {
+  id                  String               @id @default(uuid())
+  email               String               @unique
+  passwordHash        String
+  role                Role                 @default(USER)
+  createdAt           DateTime             @default(now())
+  refreshTokens       RefreshToken[]
+  revokedAccessTokens RevokedAccessToken[]
+
+  @@map("LibraryUser")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("LibraryRefreshToken")
+}
+
+model RevokedAccessToken {
+  jti       String   @id
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("LibraryRevokedAccessToken")
 }

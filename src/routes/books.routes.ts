@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { authenticate, requireRole } from "../middleware/authentication.js";
 import {
   createBook,
   deleteBook,
@@ -9,10 +10,11 @@ import {
 
 const booksRouter = Router();
 
+booksRouter.use(authenticate);
 booksRouter.get("/", listBooks);
 booksRouter.get("/:id", getBookById);
-booksRouter.post("/", createBook);
-booksRouter.patch("/:id", updateBook);
-booksRouter.delete("/:id", deleteBook);
+booksRouter.post("/", requireRole("ADMIN"), createBook);
+booksRouter.patch("/:id", requireRole("ADMIN"), updateBook);
+booksRouter.delete("/:id", requireRole("ADMIN"), deleteBook);
 
 export default booksRouter;

@@ -66,3 +66,40 @@ return prisma.book.create({ data: input });
 4. **شو وظيفة migration؟** بتوثق تغييرات schema وبتطبقها على قاعدة البيانات بشكل منظم.
 5. **كيف تأكدت من persistence؟** أنشأت كتاب، أعدت تشغيل process السيرفر، وجلبت نفس ID بنجاح.
 
+## Assignment 3 — Session 7: JWT وRBAC
+
+### شو تغيّر وليش
+
+أضفنا register وlogin وrefresh وlogout ضمن auth routes، وحمينا كل Book endpoints. أضفنا `USER` و`ADMIN`، والـ register العام بيعمل `USER` فقط. إنشاء أول `ADMIN` صار عن طريق bootstrap command خاص.
+
+### كيف بيشتغل
+
+كلمات السر بتتخزن كـ bcrypt hash مع 12 rounds. الـ access token عمره 15 دقيقة والـ refresh token عمره 7 أيام. منخزن hash للـ refresh token بقاعدة البيانات، وكل refresh بيبدله بجديد ضمن transaction. الـ middleware بيتأكد من التوقيع والنوع والصلاحية، وبعدها بيفحص إن access token مو ملغى. Logout بيلغي access token المستخدم بالطلب والـ refresh token المرسل.
+
+```ts
+const current = await transaction.refreshToken.updateMany({
+  where: { tokenHash, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+  data: { revokedAt: new Date() },
+});
+```
+
+الـ `updateMany` بشرط `revokedAt: null` بيمنع استعمال refresh token القديم مرتين، وحتى طلبين بنفس الوقت ما بيقدروا ينجحوا. فينا بدل JWT نستخدم server-side sessions؛ الجلسات أسهل بالإلغاء الكامل بس بدها lookup دائم، أما هون منستخدم access قصير العمر وقائمة إلغاء صغيرة.
+
+الجداول الجديدة اسمها `LibraryUser` و`LibraryRefreshToken` و`LibraryRevokedAccessToken` لأن قاعدة البيانات المشتركة فيها جداول `User` و`RefreshToken` موجودة من قبل. هيك حافظنا على بياناتها وما لمسناها.
+
+### التحقق
+
+`npm test` نجح: test واحد شامل، بدون فشل. أنشأ حساب `ADMIN` مؤقت عن طريق bootstrap command، وحساب `USER` عن طريق التسجيل، وفحص bcrypt وhash للـ refresh token، وتجربة login وrefresh وإعادة استعمال token ملغى وlogout. جربنا tokens منتهية وغير صالحة، وكل حالات صلاحيات الكتب. كل حسابات وكتاب الاختبار انحذفوا بعد الاختبار. كمان `npm audit` صار يقول صفر vulnerabilities بعد تحديث Zod ومعالجة dependency تبع Prisma.
+
+### ملخص شفهي
+
+«أمنت الـ API باستخدام bcrypt لتخزين كلمات السر وJWT للمصادقة. الـ refresh token بيتخزن كـ hash وبيتبدل عند الاستخدام، والـ logout بيلغي التوكن الحالي. استخدمت middleware لتطبيق RBAC: المستخدم بيقرأ الكتب، والمدير لحاله بيضيف ويعدل ويحذف.»
+
+### أسئلة ممكن يسألها المدرّس
+
+1. **ليش ما منخزن password مثل ما هو؟** لأن تسريب قاعدة البيانات ما لازم يكشف كلمات السر؛ bcrypt بيخزن hash بطيء ومملح.
+2. **ليش عنا access وrefresh token؟** الـ access قصير لتقليل أثر التسريب، والـ refresh بيصدر access جديد بدون تسجيل دخول كل مرة.
+3. **ليش منخزن hash للـ refresh token؟** إذا انكشفت قاعدة البيانات ما بيقدر المهاجم يستخدم القيمة الخام كـ token.
+4. **شو الفرق بين 401 و403؟** 401 يعني ما في مصادقة صحيحة؛ 403 يعني المستخدم مسجل الدخول بس ما عنده الصلاحية.
+5. **كيف منمنع التسجيل كـ ADMIN؟** schema التسجيل strict وما بتقبل `role`، والـ role الافتراضي بقاعدة البيانات هو USER؛ أول مدير بينعمل بأمر bootstrap محلي.
+

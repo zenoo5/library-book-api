@@ -1,12 +1,21 @@
 {
   "info": {
     "name": "Library Book Management API",
-    "description": "CRUD lifecycle and request validation examples for the Library Book API.",
+    "description": "Importable auth, JWT lifecycle, role permissions, and Book CRUD examples. Set user/admin credentials in collection variables locally; never save real credentials in this file.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "userEmail", "value": "" },
+    { "key": "userPassword", "value": "" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "adminEmail", "value": "" },
+    { "key": "adminPassword", "value": "" },
+    { "key": "adminAccessToken", "value": "" },
     { "key": "bookId", "value": "" },
+    { "key": "invalidToken", "value": "not-a-jwt" },
+    { "key": "expiredToken", "value": "" },
     { "key": "missingBookId", "value": "00000000-0000-4000-8000-000000000000" }
   ],
   "item": [
@@ -15,56 +24,147 @@
       "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/health" }
     },
     {
-      "name": "Create book (201)",
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('created', function () { pm.response.to.have.status(201); });", "const book = pm.response.json();", "pm.collectionVariables.set('bookId', book.id);"] } }],
+      "name": "Register USER",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('created as USER', function () { pm.response.to.have.status(201); });",
+        "const data = pm.response.json();",
+        "pm.expect(data.user.role).to.eql('USER');",
+        "pm.collectionVariables.set('accessToken', data.accessToken);",
+        "pm.collectionVariables.set('refreshToken', data.refreshToken);"
+      ] } }],
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Public registration cannot assign ADMIN (400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"role\": \"ADMIN\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Login USER",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('login succeeds', function () { pm.response.to.have.status(200); });",
+        "const data = pm.response.json();",
+        "pm.collectionVariables.set('accessToken', data.accessToken);",
+        "pm.collectionVariables.set('refreshToken', data.refreshToken);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Login initial ADMIN",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('admin login succeeds', function () { pm.response.to.have.status(200); });",
+        "const data = pm.response.json();",
+        "pm.expect(data.user.role).to.eql('ADMIN');",
+        "pm.collectionVariables.set('adminAccessToken', data.accessToken);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Admin creates book (201)",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('created', function () { pm.response.to.have.status(201); });",
+        "pm.collectionVariables.set('bookId', pm.response.json().id);"
+      ] } }],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
         "body": { "mode": "raw", "raw": "{\n  \"title\": \"Dune\",\n  \"author\": \"Frank Herbert\",\n  \"genre\": \"Science Fiction\"\n}", "options": { "raw": { "language": "json" } } },
         "url": "{{baseUrl}}/api/books"
       }
     },
-    { "name": "List books (200)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books" } },
-    { "name": "Get book by ID (200)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
     {
-      "name": "Update book (200)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"available\": false\n}", "options": { "raw": { "language": "json" } } },
-        "url": "{{baseUrl}}/api/books/{{bookId}}"
-      }
+      "name": "USER lists books (200)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/books" }
     },
-    { "name": "Delete book (204)", "request": { "method": "DELETE", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
-    { "name": "Get deleted book (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{bookId}}" } },
     {
-      "name": "Invalid POST: empty title and unsupported field (400)",
+      "name": "USER reads book details (200)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/books/{{bookId}}" }
+    },
+    {
+      "name": "USER cannot create (403)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"title\": \"\",\n  \"author\": \"Frank Herbert\",\n  \"genre\": \"Science Fiction\",\n  \"extra\": true\n}", "options": { "raw": { "language": "json" } } },
+        "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"title\": \"Forbidden book\",\n  \"author\": \"Test\",\n  \"genre\": \"Test\"\n}", "options": { "raw": { "language": "json" } } },
         "url": "{{baseUrl}}/api/books"
       }
     },
     {
-      "name": "Invalid PATCH: empty body (400)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
-        "url": "{{baseUrl}}/api/books/{{bookId}}"
-      }
+      "name": "USER cannot update (403)",
+      "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"available\": false\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/books/{{bookId}}" }
     },
     {
-      "name": "Invalid PATCH: wrong boolean type (400)",
-      "request": {
-        "method": "PATCH",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"available\": \"false\"\n}", "options": { "raw": { "language": "json" } } },
-        "url": "{{baseUrl}}/api/books/{{bookId}}"
-      }
+      "name": "USER cannot delete (403)",
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/books/{{bookId}}" }
     },
-    { "name": "Missing book ID (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books/{{missingBookId}}" } },
-    { "name": "Unknown endpoint (404)", "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/unknown" } }
+    {
+      "name": "Guest cannot list books (401)",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/api/books" }
+    },
+    {
+      "name": "Invalid token (401)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{invalidToken}}" }], "url": "{{baseUrl}}/api/books" }
+    },
+    {
+      "name": "Expired token (401; set expiredToken locally)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{expiredToken}}" }], "url": "{{baseUrl}}/api/books" }
+    },
+    {
+      "name": "Admin reads book (200)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/api/books/{{bookId}}" }
+    },
+    {
+      "name": "Admin updates book (200)",
+      "request": { "method": "PATCH", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"available\": false\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/books/{{bookId}}" }
+    },
+    {
+      "name": "Admin deletes book (204)",
+      "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/api/books/{{bookId}}" }
+    },
+    {
+      "name": "Get deleted book (404)",
+      "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }], "url": "{{baseUrl}}/api/books/{{bookId}}" }
+    },
+    {
+      "name": "Refresh USER tokens",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('refresh succeeds', function () { pm.response.to.have.status(200); });",
+        "const data = pm.response.json();",
+        "pm.collectionVariables.set('accessToken', data.accessToken);",
+        "pm.collectionVariables.set('refreshToken', data.refreshToken);"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/refresh" }
+    },
+    {
+      "name": "Logout USER",
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('logout succeeds', function () { pm.response.to.have.status(204); });",
+        "pm.collectionVariables.unset('accessToken');",
+        "pm.collectionVariables.unset('refreshToken');"
+      ] } }],
+      "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/auth/logout" }
+    }
   ]
 }

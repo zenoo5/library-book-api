@@ -1,6 +1,9 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+const { validateAuthConfiguration } = await import("./auth/tokens.js");
+validateAuthConfiguration();
+
 const rawPort = process.env.PORT ?? "3000";
 const port = Number(rawPort);
 
