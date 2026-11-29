@@ -1,13 +1,13 @@
 # Library Book Management API
 
-A small REST API for managing books. It provides validated CRUD endpoints backed by an in-memory collection.
+A small REST API for managing books. It provides validated CRUD endpoints backed by PostgreSQL through Prisma ORM 7.
 
 ## Tech stack
 
 - Node.js and Express 5
 - TypeScript with strict type checking and ESM
 - Zod request validation
-- In-memory `Map` storage
+- PostgreSQL persistence through Prisma ORM 7 and the `@prisma/adapter-pg` driver adapter
 - Node's built-in test runner and `fetch` for API tests
 
 ## Install and run
@@ -15,6 +15,8 @@ A small REST API for managing books. It provides validated CRUD endpoints backed
 ```sh
 npm install
 Copy-Item .env.example .env
+npx prisma generate
+npx prisma migrate deploy
 npm run dev
 ```
 
@@ -27,7 +29,7 @@ npm start
 
 ## Environment configuration
 
-Set `PORT` to an integer from 1 through 65535. The server loads `.env` with dotenv and validates the value before starting. `.env.example` contains the safe default `PORT=3000`; `.env` is ignored by Git.
+Set `PORT` to an integer from 1 through 65535 and set `DATABASE_URL` to a PostgreSQL connection string. The server loads `.env` with dotenv and validates the port before starting. `.env.example` contains placeholders; replace the database credentials and name with your local values. `.env` is ignored by Git.
 
 ## Project structure
 
@@ -39,7 +41,11 @@ src/
   middleware/error-handler.ts      Shared HTTP errors and error responses
   models/book.model.ts              Book data type
   routes/books.routes.ts            CRUD route definitions
-  services/books.service.ts         In-memory storage and book operations
+  db/prisma.ts                       Shared Prisma Client and PostgreSQL adapter
+  services/books.service.ts         Prisma-backed book operations
+prisma/
+  schema.prisma                      Book model
+  migrations/                        Versioned PostgreSQL schema migrations
   validation/book.schemas.ts        Zod create and update schemas
 test/api.test.mjs                   HTTP lifecycle integration tests
 postman/library-book-api.postman_collection.json
@@ -81,9 +87,9 @@ Invalid request bodies return 400. A well-formed request for a missing book retu
 
 In Postman, choose **Import** and select `postman/library-book-api.postman_collection.json`. The collection has a `baseUrl` variable defaulting to `http://localhost:3000`. Run requests in order to create a book and save its ID to `bookId`, then list, get, update, delete, and confirm the deleted ID returns 404. Separate requests demonstrate invalid POST/PATCH bodies and missing IDs.
 
-## Storage limitation
+## Storage
 
-Books live only in process memory. Restarting the server clears the collection, and separate server processes do not share data. This assignment does not configure persistent storage.
+Books are stored in PostgreSQL and remain available across server restarts. Apply pending migrations with `npx prisma migrate deploy`; regenerate the Prisma Client after schema changes with `npx prisma generate`.
 
 ## AI usage disclosure
 

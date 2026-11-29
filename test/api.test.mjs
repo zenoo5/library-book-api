@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import "dotenv/config";
 import { after, before, test } from "node:test";
 import app from "../dist/app.js";
+import { prisma } from "../dist/db/prisma.js";
 
 let server;
 let baseUrl;
@@ -14,6 +16,7 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  await prisma.$disconnect();
 });
 
 async function request(path, options) {
@@ -39,7 +42,8 @@ test("book CRUD lifecycle and input errors", async () => {
 
   const listResponse = await request("/api/books");
   assert.equal(listResponse.status, 200);
-  assert.deepEqual(await listResponse.json(), [created]);
+  const listed = await listResponse.json();
+  assert.ok(listed.some((book) => book.id === created.id));
 
   const getResponse = await request(`/api/books/${created.id}`);
   assert.equal(getResponse.status, 200);
